@@ -59,7 +59,7 @@ function ask(title,fs,ok){return new Promise(r=>{const d=document.createElement(
 d.innerHTML=`<div class="bx"><h3>${esc(title)}</h3>${fs.map(f=>`<label>${esc(f.l)}${f.o?`<select name="${f.k}">${f.o.map(o=>`<option value="${o[0]}"${o[0]==f.v?' selected':''}>${esc(o[1])}</option>`).join('')}</select>`:`<input name="${f.k}" type="${f.t||'text'}" value="${esc(f.v)}"${f.t=='number'?' inputmode="numeric"':''}>`}</label>`).join('')}<div class="row"><button class="pr">${ok||'تأیید'}</button><button>انصراف</button></div></div>`;
 document.body.appendChild(d);const[a,b]=d.querySelectorAll('button');const end=v=>{d.remove();r(v)};
 a.onclick=()=>{const o={};d.querySelectorAll('[name]').forEach(e=>o[e.name]=e.value);end(o)};b.onclick=()=>end(null)})}
-const nm=(t,x)=>t=='p'?x.name:(t=='e'?'قسمت ':t=='s'?'صحنه ':'شات ')+x.num+(x.title?' — '+x.title:'');
+const nm=(t,x)=>t=='p'?x.name:(t=='e'?'قسمت ':t=='s'?'سکانس ':'پلان ')+x.num+(x.title?' — '+x.title:'')+(t=='s'&&x.done?' ✓':'');
 const nextNum=l=>l.length?Math.max(...l.map(x=>x.num))+1:1;
 const mk=(o)=>Object.assign({id:uid(),upd:Date.now()},o);
 function newShot(s,n){return mk({sid:s.id,pid:s.pid,eid:s.eid,num:n,title:'',size:'',kelvin:'',lens:'',iso:'',weather:'',loc:'',desc:'',notes:'',photos:[],voices:[]})}
@@ -75,19 +75,23 @@ const sum=h=>[h.size,h.lens&&h.lens+'mm',h.kelvin&&h.kelvin+'K',h.iso&&'ISO '+h.
 const hd=(t,ex)=>`<header>${R.v!='home'?'<button class="ic" data-a="back">→</button>':''}<b>${esc(t)}</b>${ex||''}</header>`;
 const sb=k=>`<div class="bar"><select data-sort="${k}">${SORTS.map(s=>`<option value="${s[0]}"${D.sort[k]==s[0]?' selected':''}>${s[1]}</option>`).join('')}</select></div>`;
 const row=(t,x,sub)=>`<div class="it" data-a="o" data-t="${t}" data-id="${x.id}"><div><b>${esc(nm(t,x))}</b><small>${esc(sub)}</small></div><span><button class="ic" data-a="e" data-t="${t}" data-id="${x.id}">✎</button><button class="ic dg" data-a="x" data-t="${t}" data-id="${x.id}">✕</button></span></div>`;
+const doneBox=()=>{const s=get('s',R.sid);return `<label class="it"><span><b>سکانس بسته شد</b><small>${s.done?'جزو سکانس‌های تکمیل‌شده':'هنوز بسته نشده'}</small></span><input type="checkbox" data-done style="width:30px;min-height:30px"${s.done?' checked':''}></label>`};
+const groups=()=>{const p=get('p',R.pid);return p.type=='s'?sorted(D.episodes.filter(e=>e.pid==p.id),'episodes').map(e=>['e',e]):[['p',p]]};
+function stat(k,x){const sc=D.scenes.filter(s=>k=='e'?s.eid==x.id:s.pid==x.id);const done=sc.filter(s=>s.done),open=sc.filter(s=>!s.done);const t=x.total===''||x.total==null?null:Number(x.total);return{done,open,rem:t==null?null:Math.max(0,t-done.length)}}
+const sumText=()=>{let a=0,b=0,c=0;groups().forEach(([k,x])=>{const q=stat(k,x);a+=q.done.length;b+=q.open.length;c+=q.rem||0});return `✅ ${a} تکمیل‌شده · ⏳ ${b} بسته‌نشده · مانده: ${c}`};
 const crumbs=()=>{const a=[];if(R.eid)a.push(nm('e',get('e',R.eid)));if(R.sid)a.push(nm('s',get('s',R.sid)));return a.join(' › ')};
 function render(){const v=R.v;let h='';
-if(v=='home'){h=hd('MRB',`<button class="ic" data-a="bk">⚙ بکاپ</button>`)+`<main>${D.projects.map(p=>row('p',p,(p.type=='s'?'سریال':'فیلم / پروژه مستقل')+' · '+D.scenes.filter(s=>s.pid==p.id).length+' صحنه')).join('')||'<div class="empty">هنوز پروژه‌ای نساخته‌ای</div>'}</main><button class="pr fab" data-a="add">+ پروژه جدید</button>`}
+if(v=='home'){h=hd('MRB',`<button class="ic" data-a="bk">⚙ بکاپ</button>`)+`<main>${D.projects.map(p=>row('p',p,(p.type=='s'?'سریال':'فیلم / پروژه مستقل')+' · '+D.scenes.filter(s=>s.pid==p.id).length+' سکانس')).join('')||'<div class="empty">هنوز پروژه‌ای نساخته‌ای</div>'}</main><button class="pr fab" data-a="add">+ پروژه جدید</button>`}
 else if(v=='proj'){const p=get('p',R.pid),ser=p.type=='s';const l=ser?sorted(D.episodes.filter(e=>e.pid==p.id),'episodes'):sorted(D.scenes.filter(s=>s.pid==p.id),'scenes');
-h=hd(p.name,`<button class="ic" data-a="fd">🔍 جستجو</button>`)+`<main>${sb(ser?'episodes':'scenes')}${l.map(x=>ser?row('e',x,D.scenes.filter(s=>s.eid==x.id).length+' صحنه'):row('s',x,D.shots.filter(s=>s.sid==x.id).length+' شات')).join('')||'<div class="empty">خالی است</div>'}</main><button class="pr fab" data-a="add">+ ${ser?'قسمت':'صحنه'} جدید</button>`}
-else if(v=='ep'){const l=sorted(D.scenes.filter(s=>s.eid==R.eid),'scenes');h=hd(nm('e',get('e',R.eid)),`<button class="ic" data-a="fd">🔍</button>`)+`<main>${sb('scenes')}${l.map(x=>row('s',x,D.shots.filter(s=>s.sid==x.id).length+' شات')).join('')||'<div class="empty">خالی است</div>'}</main><button class="pr fab" data-a="add">+ صحنه جدید</button>`}
-else if(v=='sc'){const l=sorted(D.shots.filter(s=>s.sid==R.sid),'shots');h=hd(nm('s',get('s',R.sid)))+`<main><div class="mu">${esc(crumbs())}</div>${sb('shots')}${l.map(x=>row('h',x,sum(x))).join('')||'<div class="empty">شاتی نیست</div>'}</main><button class="pr fab" data-a="add">+ شات جدید</button>`}
+h=hd(p.name,`<button class="ic" data-a="st">📊 آمار</button><button class="ic" data-a="fd">🔍</button>`)+`<main>${sb(ser?'episodes':'scenes')}${l.map(x=>ser?row('e',x,D.scenes.filter(s=>s.eid==x.id).length+' سکانس'):row('s',x,D.shots.filter(s=>s.sid==x.id).length+' پلان')).join('')||'<div class="empty">خالی است</div>'}</main><button class="pr fab" data-a="add">+ ${ser?'قسمت':'سکانس'} جدید</button>`}
+else if(v=='ep'){const l=sorted(D.scenes.filter(s=>s.eid==R.eid),'scenes');h=hd(nm('e',get('e',R.eid)),`<button class="ic" data-a="fd">🔍</button>`)+`<main>${sb('scenes')}${l.map(x=>row('s',x,D.shots.filter(s=>s.sid==x.id).length+' پلان')).join('')||'<div class="empty">خالی است</div>'}</main><button class="pr fab" data-a="add">+ سکانس جدید</button>`}
+else if(v=='sc'){const l=sorted(D.shots.filter(s=>s.sid==R.sid),'shots');h=hd(nm('s',get('s',R.sid)))+`<main><div class="mu">${esc(crumbs())}</div>${doneBox()}${sb('shots')}${l.map(x=>row('h',x,sum(x))).join('')||'<div class="empty">پلانی نیست</div>'}</main><button class="pr fab" data-a="add">+ پلان جدید</button>`}
 else if(v=='shot'){const s=get('h',R.hid);const op=(a,c)=>a.map(o=>`<option value="${o}"${o==c?' selected':''}>${o||'—'}</option>`).join('');
-h=hd('شات '+s.num,'')+`<main><div class="mu">${esc(crumbs())}</div>
-<div class="bar"><label>شماره شات<input data-f="num" type="number" inputmode="numeric" value="${s.num}"></label><label>عنوان<input data-f="title" value="${esc(s.title)}"></label></div>
+h=hd('پلان '+s.num,'')+`<main><div class="mu">${esc(crumbs())}</div>
+<div class="bar"><label>شماره پلان<input data-f="num" type="number" inputmode="numeric" value="${s.num}"></label><label>عنوان<input data-f="title" value="${esc(s.title)}"></label></div>
 <h4>مشخصات دوربین</h4><label>اندازه نما<select data-f="size">${op(SZ,s.size)}</select></label><div class="bar"><label>Kelvin<input data-f="kelvin" inputmode="numeric" value="${esc(s.kelvin)}"></label><label>Lens (mm)<input data-f="lens" inputmode="numeric" value="${esc(s.lens)}"></label><label>ISO<input data-f="iso" inputmode="numeric" value="${esc(s.iso)}"></label></div>
 <h4>شرایط فیلمبرداری</h4><div class="bar"><label>آب‌وهوا<select data-f="weather">${op(['','آفتابی','ابری'],s.weather)}</select></label><label>مکان<select data-f="loc">${op(['','داخلی','خارجی'],s.loc)}</select></label></div>
-<h4>توضیح شات</h4><textarea data-f="desc" rows="6" placeholder="کادربندی، موقعیت دوربین، حرکت، جهت و کیفیت نور، فضا، نکات تداوم...">${esc(s.desc)}</textarea>
+<h4>توضیح پلان</h4><textarea data-f="desc" rows="6" placeholder="کادربندی، موقعیت دوربین، حرکت، جهت و کیفیت نور، فضا، نکات تداوم...">${esc(s.desc)}</textarea>
 <h4>یادداشت‌های تکمیلی</h4><textarea data-f="notes" rows="3">${esc(s.notes)}</textarea>
 <h4>عکس‌ها (${s.photos.length})</h4><div class="g">${s.photos.map(i=>`<div><img data-m="${i}" data-a="ph"><button data-a="px" data-id="${i}">✕</button></div>`).join('')}</div>
 <label style="margin-top:10px">افزودن عکس از گالری<input type="file" id="pf" accept="image/*" multiple></label>
@@ -95,7 +99,10 @@ h=hd('شات '+s.num,'')+`<main><div class="mu">${esc(crumbs())}</div>
 <div class="bar"><button class="pr" data-a="rec">${mr?'⏹ توقف ضبط':'⏺ ضبط صدا'}</button></div>
 <label>یا با ضبط‌کن گوشی / انتخاب فایل صوتی<input type="file" id="vf" accept="audio/*" capture></label></main>`}
 else if(v=='fd'){h=hd('جستجو در '+get('p',R.pid).name)+`<main><label>متن (توضیح، یادداشت، عنوان)<input data-q="q"></label><div class="bar"><label>Lens<input data-q="lens" inputmode="numeric"></label><label>Kelvin<input data-q="kelvin" inputmode="numeric"></label><label>ISO<input data-q="iso" inputmode="numeric"></label></div><label>اندازه نما<select data-q="size"><option value="">همه</option>${SZ.slice(1).map(o=>`<option>${o}</option>`).join('')}</select></label><div class="bar"><label>آب‌وهوا<select data-q="weather"><option value="">همه</option><option>آفتابی</option><option>ابری</option></select></label><label>مکان<select data-q="loc"><option value="">همه</option><option>داخلی</option><option>خارجی</option></select></label></div><div id="res"></div></main>`}
-else if(v=='bk'){const n=D.shots.reduce((a,s)=>a+s.photos.length+s.voices.length,0);h=hd('بکاپ و بازیابی')+`<main><div class="it"><div>${D.projects.length} پروژه · ${D.shots.length} شات · ${n} فایل عکس و صدا<small>${D.last?'آخرین بکاپ: '+D.last:'هنوز بکاپ نگرفته‌ای'}</small></div></div><p class="mu">اطلاعات داخل مرورگر گوشی ذخیره می‌شود. اگر اطلاعات مرورگر پاک شود، از بین می‌رود؛ پس مرتب بکاپ بگیر و فایل را جای امن نگه دار.</p><div class="bar"><button class="pr" data-a="mkb">ساخت فایل بکاپ (ZIP)</button></div><div class="bar"><button data-a="rst">بازیابی از فایل بکاپ</button></div></main>`}
+else if(v=='st'){const p=get('p',R.pid),ser=p.type=='s';const nums=l=>l.length?l.map(q=>q.num).sort((a,b)=>a-b).join('، '):'—';
+const cards=groups().map(([k,x])=>{const q=stat(k,x);return `<div class="it" style="display:block"><b>${esc(ser?nm('e',x):p.name)}</b><label>تعداد کل سکانس‌ها (دستی)<input type="number" inputmode="numeric" data-tot="${x.id}" data-tt="${k}" value="${x.total==null?'':x.total}"></label><div class="mu">✅ گرفته و تکمیل‌شده (${q.done.length}): ${nums(q.done)}</div><div class="mu">⏳ بسته‌نشده (${q.open.length}): ${nums(q.open)}</div><div style="margin-top:6px"><b>سکانس مانده: <span data-rem="${x.id}">${q.rem==null?'تعداد کل را وارد کن':q.rem}</span></b></div></div>`}).join('');
+h=hd('آمار')+`<main><div class="it"><div><b>جمع کل</b><small id="sm">${sumText()}</small></div></div>${cards||'<div class="empty">خالی است</div>'}</main>`}
+else if(v=='bk'){const n=D.shots.reduce((a,s)=>a+s.photos.length+s.voices.length,0);h=hd('بکاپ و بازیابی')+`<main><div class="it"><div>${D.projects.length} پروژه · ${D.shots.length} پلان · ${n} فایل عکس و صدا<small>${D.last?'آخرین بکاپ: '+D.last:'هنوز بکاپ نگرفته‌ای'}</small></div></div><p class="mu">اطلاعات داخل مرورگر گوشی ذخیره می‌شود. اگر اطلاعات مرورگر پاک شود، از بین می‌رود؛ پس مرتب بکاپ بگیر و فایل را جای امن نگه دار.</p><div class="bar"><button class="pr" data-a="mkb">ساخت فایل بکاپ (ZIP)</button></div><div class="bar"><button data-a="rst">بازیابی از فایل بکاپ</button></div></main>`}
 $('#app').innerHTML=h;hydrate();if(v=='fd')results()}
 async function hydrate(){for(const e of Q('[data-m]')){const id=e.dataset.m;if(!urls[id]){const r=await tx('media','readonly',s=>s.get(id));if(!r)continue;urls[id]=URL.createObjectURL(r.blob)}e.src=urls[id]}}
 function results(){const f=R.f||{},low=s=>String(s||'').toLowerCase();
@@ -118,16 +125,16 @@ await tx('media','readwrite',m=>m.clear());
 for(const i in j.types){const f=z.file('media/'+i);if(f){const b=await f.async('blob');await tx('media','readwrite',m=>m.put({blob:new Blob([b],{type:j.types[i]}),type:j.types[i]},i))}}
 D=j.D;urls={};await save();hist=[];R={v:'home'};render();toast('بازیابی کامل شد')}catch(e){toast('این فایل بکاپ معتبر MRB نیست')}}
 async function onClick(e){const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,t=b.dataset.t,id=b.dataset.id;
-if(a=='back')return back();if(a=='bk')return go({v:'bk'});if(a=='fd')return go({v:'fd',pid:R.pid,f:{}});
+if(a=='back')return back();if(a=='st')return go({v:'st',pid:R.pid});if(a=='bk')return go({v:'bk'});if(a=='fd')return go({v:'fd',pid:R.pid,f:{}});
 if(a=='o'){const x=get(t,id);if(t=='p')go({v:'proj',pid:id});if(t=='e')go({v:'ep',pid:x.pid,eid:id});if(t=='s')go({v:'sc',pid:x.pid,eid:x.eid,sid:id});if(t=='h')go({v:'shot',pid:x.pid,eid:x.eid,sid:x.sid,hid:id});return}
 if(a=='rs'){const x=get('h',id);return go({v:'shot',pid:x.pid,eid:x.eid,sid:x.sid,hid:id})}
 if(a=='add'){const v=R.v;
 if(v=='home'){const o=await ask('پروژه جدید',[{k:'n',l:'نام پروژه'},{k:'t',l:'نوع',o:[['f','فیلم / مستند / کوتاه / تبلیغاتی'],['s','سریال (دارای قسمت)']]}]);if(o&&o.n.trim())D.projects.push(mk({name:o.n.trim(),type:o.t}))}
 else{const sc=v=='sc';const p=get('p',R.pid),ser=v=='proj'&&p.type=='s';
 const l=ser?D.episodes.filter(x=>x.pid==R.pid):sc?D.shots.filter(x=>x.sid==R.sid):D.scenes.filter(x=>(R.eid?x.eid==R.eid:x.pid==R.pid&&!x.eid));
-const o=await ask(ser?'قسمت جدید':sc?'شات جدید':'صحنه جدید',[{k:'n',l:'شماره',t:'number',v:nextNum(l)},{k:'t',l:'نام (اختیاری)',v:''}]);if(!o)return;const n=Number(o.n);if(!n&&n!==0)return toast('شماره معتبر نیست');
+const o=await ask(ser?'قسمت جدید':sc?'پلان جدید':'سکانس جدید',[{k:'n',l:'شماره',t:'number',v:nextNum(l)},{k:'t',l:'نام (اختیاری)',v:''}]);if(!o)return;const n=Number(o.n);if(!n&&n!==0)return toast('شماره معتبر نیست');
 if(ser)D.episodes.push(mk({pid:R.pid,num:n,title:o.t}));else if(sc)D.shots.push(newShot(get('s',R.sid),n));
-else{const s=mk({pid:R.pid,eid:R.eid||null,num:n,title:o.t});D.scenes.push(s);for(let i=1;i<=10;i++)D.shots.push(newShot(s,i))}}
+else{const s=mk({pid:R.pid,eid:R.eid||null,num:n,title:o.t,done:false});D.scenes.push(s);for(let i=1;i<=10;i++)D.shots.push(newShot(s,i))}}
 await save();return render()}
 if(a=='e'){const x=get(t,id);const o=t=='p'?await ask('ویرایش پروژه',[{k:'t',l:'نام',v:x.name}]):await ask('ویرایش',[{k:'n',l:'شماره',t:'number',v:x.num},{k:'t',l:'نام (اختیاری)',v:x.title}]);if(!o)return;
 if(t=='p')x.name=o.t.trim()||x.name;else{if(o.n!==''&&!isNaN(Number(o.n)))x.num=Number(o.n);x.title=o.t}x.upd=Date.now();await save();return render()}
@@ -136,10 +143,12 @@ if(a=='ph'){const v=document.createElement('div');v.className='vw';v.innerHTML=`
 if(a=='px'||a=='vx'){const s=get('h',R.hid),k=a=='px'?'photos':'voices';const o=await ask('این مورد حذف شود؟',[],'حذف');if(!o)return;s[k]=s[k].filter(i=>i!=id);await delMedia([id]);await save();return render()}
 if(a=='rec')return rec();if(a=='mkb')return mkBackup();if(a=='rst')return $('#rf').click()}
 document.addEventListener('click',onClick);
-document.addEventListener('input',e=>{const t=e.target;if(t.dataset.f){const s=get('h',R.hid);let v=t.value;if(t.dataset.f=='num'){if(v===''||isNaN(Number(v)))return;v=Number(v)}s[t.dataset.f]=v;s.upd=Date.now();saveSoon()}
+document.addEventListener('input',e=>{const t=e.target;
+if(t.dataset.tot){const x=get(t.dataset.tt,t.dataset.tot);x.total=t.value===''?'':Number(t.value);x.upd=Date.now();saveSoon();const q=stat(t.dataset.tt,x),el=document.querySelector('[data-rem="'+x.id+'"]');if(el)el.textContent=q.rem==null?'تعداد کل را وارد کن':q.rem;$('#sm').textContent=sumText();return}if(t.dataset.f){const s=get('h',R.hid);let v=t.value;if(t.dataset.f=='num'){if(v===''||isNaN(Number(v)))return;v=Number(v)}s[t.dataset.f]=v;s.upd=Date.now();saveSoon()}
 if(t.dataset.q){R.f=R.f||{};R.f[t.dataset.q]=t.value;results()}});
 document.addEventListener('change',async e=>{const t=e.target;
 if(t.dataset.sort){D.sort[t.dataset.sort]=t.value;await save();render()}
+else if(t.hasAttribute('data-done')){const q=get('s',R.sid);q.done=t.checked;q.upd=Date.now();await save();render()}
 else if(t.dataset.f=='size'||t.dataset.f=='weather'||t.dataset.f=='loc'){const s=get('h',R.hid);s[t.dataset.f]=t.value;s.upd=Date.now();saveSoon()}
 else if(t.id=='pf'){const s=get('h',R.hid);for(const f of t.files)await addMedia(s,'photos',f)}
 else if(t.id=='vf'){const s=get('h',R.hid);for(const f of t.files)await addMedia(s,'voices',f)}
