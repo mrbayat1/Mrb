@@ -59,7 +59,7 @@ function ask(title,fs,ok){return new Promise(r=>{const d=document.createElement(
 d.innerHTML=`<div class="bx"><h3>${esc(title)}</h3>${fs.map(f=>`<label>${esc(f.l)}${f.o?`<select name="${f.k}">${f.o.map(o=>`<option value="${o[0]}"${o[0]==f.v?' selected':''}>${esc(o[1])}</option>`).join('')}</select>`:`<input name="${f.k}" type="${f.t||'text'}" value="${esc(f.v)}"${f.t=='number'?' inputmode="numeric"':''}>`}</label>`).join('')}<div class="row"><button class="pr">${ok||'تأیید'}</button><button>انصراف</button></div></div>`;
 document.body.appendChild(d);const[a,b]=d.querySelectorAll('button');const end=v=>{d.remove();r(v)};
 a.onclick=()=>{const o={};d.querySelectorAll('[name]').forEach(e=>o[e.name]=e.value);end(o)};b.onclick=()=>end(null)})}
-const nm=(t,x)=>t=='p'?x.name:(t=='e'?'قسمت ':t=='s'?'سکانس ':'پلان ')+x.num+(x.title?' — '+x.title:'')+(t=='s'&&x.done?' ✓':'');
+const nm=(t,x)=>t=='p'?x.name:(t=='e'?'قسمت ':t=='s'?'سکانس ':'پلان ')+x.num+(x.title?' — '+x.title:'');
 const nextNum=l=>l.length?Math.max(...l.map(x=>x.num))+1:1;
 const mk=(o)=>Object.assign({id:uid(),upd:Date.now()},o);
 function newShot(s,n){return mk({sid:s.id,pid:s.pid,eid:s.eid,num:n,title:'',size:'',kelvin:'',lens:'',iso:'',weather:'',loc:'',desc:'',notes:'',photos:[],voices:[]})}
@@ -74,8 +74,8 @@ D[C[t]]=D[C[t]].filter(y=>y.id!=id)}
 const sum=h=>[h.size,h.lens&&h.lens+'mm',h.kelvin&&h.kelvin+'K',h.iso&&'ISO '+h.iso,h.weather,h.loc,h.photos.length&&'📷'+h.photos.length,h.voices.length&&'🎙'+h.voices.length].filter(Boolean).join(' · ')||'خالی';
 const hd=(t,ex)=>`<header>${R.v!='home'?'<button class="ic" data-a="back">→</button>':''}<b>${esc(t)}</b>${ex||''}</header>`;
 const sb=k=>`<div class="bar"><select data-sort="${k}">${SORTS.map(s=>`<option value="${s[0]}"${D.sort[k]==s[0]?' selected':''}>${s[1]}</option>`).join('')}</select></div>`;
-const row=(t,x,sub)=>`<div class="it" data-a="o" data-t="${t}" data-id="${x.id}"><div><b>${esc(nm(t,x))}</b><small>${esc(sub)}</small></div><span><button class="ic" data-a="e" data-t="${t}" data-id="${x.id}">✎</button><button class="ic dg" data-a="x" data-t="${t}" data-id="${x.id}">✕</button></span></div>`;
-const doneBox=()=>{const s=get('s',R.sid);return `<label class="it"><span><b>سکانس بسته شد</b><small>${s.done?'جزو سکانس‌های تکمیل‌شده':'هنوز بسته نشده'}</small></span><input type="checkbox" data-done style="width:30px;min-height:30px"${s.done?' checked':''}></label>`};
+const row=(t,x,sub)=>`<div class="it" data-a="o" data-t="${t}" data-id="${x.id}"><div><b>${esc(nm(t,x))}${t=='s'&&x.done?'<span style="color:#4cd964"> ✓</span>':''}</b><small>${esc(sub)}</small></div><span><button class="ic" data-a="e" data-t="${t}" data-id="${x.id}">✎</button><button class="ic dg" data-a="x" data-t="${t}" data-id="${x.id}">✕</button></span></div>`;
+const doneBox=()=>{const s=get('s',R.sid);return `<label class="it"><span><b>سکانس بسته شد</b><small>${s.done?'جزو سکانس‌های تکمیل‌شده':'هنوز بسته نشده'}</small></span><input type="checkbox" data-done style="width:30px;min-height:30px;accent-color:#4cd964"${s.done?' checked':''}></label><label>توضیحات سکانس<textarea data-sd rows="3" placeholder="توضیحات این سکانس...">${esc(s.desc||'')}</textarea></label>`};
 const groups=()=>{const p=get('p',R.pid);return p.type=='s'?sorted(D.episodes.filter(e=>e.pid==p.id),'episodes').map(e=>['e',e]):[['p',p]]};
 function stat(k,x){const sc=D.scenes.filter(s=>k=='e'?s.eid==x.id:s.pid==x.id);const done=sc.filter(s=>s.done),open=sc.filter(s=>!s.done);const t=x.total===''||x.total==null?null:Number(x.total);return{done,open,rem:t==null?null:Math.max(0,t-done.length)}}
 const sumText=()=>{let a=0,b=0,c=0;groups().forEach(([k,x])=>{const q=stat(k,x);a+=q.done.length;b+=q.open.length;c+=q.rem||0});return `✅ ${a} تکمیل‌شده · ⏳ ${b} بسته‌نشده · مانده: ${c}`};
@@ -83,7 +83,7 @@ const crumbs=()=>{const a=[];if(R.eid)a.push(nm('e',get('e',R.eid)));if(R.sid)a.
 function render(){const v=R.v;let h='';
 if(v=='home'){h=hd('MRB',`<button class="ic" data-a="bk">⚙ بکاپ</button>`)+`<main>${D.projects.map(p=>row('p',p,(p.type=='s'?'سریال':'فیلم / پروژه مستقل')+' · '+D.scenes.filter(s=>s.pid==p.id).length+' سکانس')).join('')||'<div class="empty">هنوز پروژه‌ای نساخته‌ای</div>'}</main><button class="pr fab" data-a="add">+ پروژه جدید</button>`}
 else if(v=='proj'){const p=get('p',R.pid),ser=p.type=='s';const l=ser?sorted(D.episodes.filter(e=>e.pid==p.id),'episodes'):sorted(D.scenes.filter(s=>s.pid==p.id),'scenes');
-h=hd(p.name,`<button class="ic" data-a="st">📊 آمار</button><button class="ic" data-a="fd">🔍</button>`)+`<main>${sb(ser?'episodes':'scenes')}${l.map(x=>ser?row('e',x,D.scenes.filter(s=>s.eid==x.id).length+' سکانس'):row('s',x,D.shots.filter(s=>s.sid==x.id).length+' پلان')).join('')||'<div class="empty">خالی است</div>'}</main><button class="pr fab" data-a="add">+ ${ser?'قسمت':'سکانس'} جدید</button>`}
+h=hd(p.name,`<button class="ic" data-a="st">📊 آمار</button><button class="ic" data-a="fd">🔍</button>`)+`<main>${sb(ser?'episodes':'scenes')}${l.map(x=>ser?row('e',x,(q=>q.done.length+' سکانس گرفته‌شده · '+(q.rem==null?'مانده: تعداد کل وارد نشده':q.rem+' سکانس مانده'))(stat('e',x))):row('s',x,D.shots.filter(s=>s.sid==x.id).length+' پلان')).join('')||'<div class="empty">خالی است</div>'}</main><button class="pr fab" data-a="add">+ ${ser?'قسمت':'سکانس'} جدید</button>`}
 else if(v=='ep'){const l=sorted(D.scenes.filter(s=>s.eid==R.eid),'scenes');h=hd(nm('e',get('e',R.eid)),`<button class="ic" data-a="fd">🔍</button>`)+`<main>${sb('scenes')}${l.map(x=>row('s',x,D.shots.filter(s=>s.sid==x.id).length+' پلان')).join('')||'<div class="empty">خالی است</div>'}</main><button class="pr fab" data-a="add">+ سکانس جدید</button>`}
 else if(v=='sc'){const l=sorted(D.shots.filter(s=>s.sid==R.sid),'shots');h=hd(nm('s',get('s',R.sid)))+`<main><div class="mu">${esc(crumbs())}</div>${doneBox()}${sb('shots')}${l.map(x=>row('h',x,sum(x))).join('')||'<div class="empty">پلانی نیست</div>'}</main><button class="pr fab" data-a="add">+ پلان جدید</button>`}
 else if(v=='shot'){const s=get('h',R.hid);const op=(a,c)=>a.map(o=>`<option value="${o}"${o==c?' selected':''}>${o||'—'}</option>`).join('');
@@ -134,7 +134,7 @@ else{const sc=v=='sc';const p=get('p',R.pid),ser=v=='proj'&&p.type=='s';
 const l=ser?D.episodes.filter(x=>x.pid==R.pid):sc?D.shots.filter(x=>x.sid==R.sid):D.scenes.filter(x=>(R.eid?x.eid==R.eid:x.pid==R.pid&&!x.eid));
 const o=await ask(ser?'قسمت جدید':sc?'پلان جدید':'سکانس جدید',[{k:'n',l:'شماره',t:'number',v:nextNum(l)},{k:'t',l:'نام (اختیاری)',v:''}]);if(!o)return;const n=Number(o.n);if(!n&&n!==0)return toast('شماره معتبر نیست');
 if(ser)D.episodes.push(mk({pid:R.pid,num:n,title:o.t}));else if(sc)D.shots.push(newShot(get('s',R.sid),n));
-else{const s=mk({pid:R.pid,eid:R.eid||null,num:n,title:o.t,done:false});D.scenes.push(s);for(let i=1;i<=10;i++)D.shots.push(newShot(s,i))}}
+else{const s=mk({pid:R.pid,eid:R.eid||null,num:n,title:o.t,done:false});D.scenes.push(s);D.shots.push(newShot(s,1))}}
 await save();return render()}
 if(a=='e'){const x=get(t,id);const o=t=='p'?await ask('ویرایش پروژه',[{k:'t',l:'نام',v:x.name}]):await ask('ویرایش',[{k:'n',l:'شماره',t:'number',v:x.num},{k:'t',l:'نام (اختیاری)',v:x.title}]);if(!o)return;
 if(t=='p')x.name=o.t.trim()||x.name;else{if(o.n!==''&&!isNaN(Number(o.n)))x.num=Number(o.n);x.title=o.t}x.upd=Date.now();await save();return render()}
@@ -144,6 +144,7 @@ if(a=='px'||a=='vx'){const s=get('h',R.hid),k=a=='px'?'photos':'voices';const o=
 if(a=='rec')return rec();if(a=='mkb')return mkBackup();if(a=='rst')return $('#rf').click()}
 document.addEventListener('click',onClick);
 document.addEventListener('input',e=>{const t=e.target;
+if(t.hasAttribute('data-sd')){const q=get('s',R.sid);q.desc=t.value;q.upd=Date.now();saveSoon();return}
 if(t.dataset.tot){const x=get(t.dataset.tt,t.dataset.tot);x.total=t.value===''?'':Number(t.value);x.upd=Date.now();saveSoon();const q=stat(t.dataset.tt,x),el=document.querySelector('[data-rem="'+x.id+'"]');if(el)el.textContent=q.rem==null?'تعداد کل را وارد کن':q.rem;$('#sm').textContent=sumText();return}if(t.dataset.f){const s=get('h',R.hid);let v=t.value;if(t.dataset.f=='num'){if(v===''||isNaN(Number(v)))return;v=Number(v)}s[t.dataset.f]=v;s.upd=Date.now();saveSoon()}
 if(t.dataset.q){R.f=R.f||{};R.f[t.dataset.q]=t.value;results()}});
 document.addEventListener('change',async e=>{const t=e.target;
