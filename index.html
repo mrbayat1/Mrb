@@ -133,7 +133,7 @@ if(v=='home'){const o=await ask('پروژه جدید',[{k:'n',l:'نام پروژ
 else{const sc=v=='sc';const p=get('p',R.pid),ser=v=='proj'&&p.type=='s';
 const l=ser?D.episodes.filter(x=>x.pid==R.pid):sc?D.shots.filter(x=>x.sid==R.sid):D.scenes.filter(x=>(R.eid?x.eid==R.eid:x.pid==R.pid&&!x.eid));
 const o=await ask(ser?'قسمت جدید':sc?'پلان جدید':'سکانس جدید',[{k:'n',l:'شماره',t:'number',v:nextNum(l)},{k:'t',l:'نام (اختیاری)',v:''}]);if(!o)return;const n=Number(o.n);if(!n&&n!==0)return toast('شماره معتبر نیست');
-if(ser)D.episodes.push(mk({pid:R.pid,num:n,title:o.t}));else if(sc)D.shots.push(newShot(get('s',R.sid),n));
+if(ser)D.episodes.push(mk({pid:R.pid,num:n,title:o.t}));else if(sc){const h=newShot(get('s',R.sid),n);h.title=o.t;D.shots.push(h)}
 else{const s=mk({pid:R.pid,eid:R.eid||null,num:n,title:o.t,done:false});D.scenes.push(s);D.shots.push(newShot(s,1))}}
 await save();return render()}
 if(a=='e'){const x=get(t,id);const o=t=='p'?await ask('ویرایش پروژه',[{k:'t',l:'نام',v:x.name}]):await ask('ویرایش',[{k:'n',l:'شماره',t:'number',v:x.num},{k:'t',l:'نام (اختیاری)',v:x.title}]);if(!o)return;
