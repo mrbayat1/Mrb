@@ -37,6 +37,8 @@ h4{margin:20px 0 4px;color:var(--ac)}
 #toast{position:fixed;bottom:80px;left:50%;transform:translateX(-50%);background:#222;color:#fff;padding:8px 16px;border-radius:20px;z-index:40;display:none}
 audio{width:100%;margin:4px 0}.mu{color:var(--mu);font-size:14px}.empty{text-align:center;color:var(--mu);padding:40px 0}
 .tg-g{background:#4cd96433;border-color:#4cd964}.tg-y{background:#f5c51833;border-color:#f5c518}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}.g2 img{width:100%;border-radius:8px}
+@media print{header,.fab,.noprint{display:none!important}:root,body{background:#fff!important;color:#000!important;padding:0!important}main{max-width:none!important;padding:0!important}.it{background:#fff!important;border:1px solid #bbb!important;break-inside:avoid;color:#000!important}.mu{color:#444!important}}
 </style></head><body>
 <div id="app"></div><div id="toast"></div>
 <input type="file" id="rf" accept=".zip" hidden>
@@ -51,7 +53,8 @@ const get=(t,id)=>D[C[t]].find(x=>x.id==id);
 function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(t._t);t._t=setTimeout(()=>t.style.display='none',2800)}
 const openDB=()=>new Promise((ok,no)=>{const r=indexedDB.open('mrb',1);r.onupgradeneeded=()=>{r.result.createObjectStore('kv');r.result.createObjectStore('media')};r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
 const tx=(s,m,f)=>new Promise((ok,no)=>{const t=idb.transaction(s,m),o=f(t.objectStore(s));t.oncomplete=()=>ok(o&&o.result);t.onerror=()=>no(t.error)});
-const save=()=>tx('kv','readwrite',s=>s.put(JSON.stringify(D),'d')).catch(()=>toast('خطا در ذخیره‌سازی'));
+let blocked=false;
+const save=()=>blocked?Promise.resolve():tx('kv','readwrite',s=>s.put(JSON.stringify(D),'d')).catch(()=>toast('خطا در ذخیره‌سازی'));
 let sv;const saveSoon=()=>{clearTimeout(sv);sv=setTimeout(save,400)};
 const SZ=['','لانگ شات خیلی باز (ELS)','لانگ شات (LS)','مدیوم لانگ (MLS)','مدیوم (MS)','مدیوم کلوز (MCU)','کلوزآپ (CU)','بیگ کلوزآپ (ECU)'];
 const SORTS=[['n+','شماره: صعودی'],['n-','شماره: نزولی'],['a+','نام: الف تا ی'],['a-','نام: ی تا الف'],['t','آخرین ویرایش']];
@@ -89,23 +92,31 @@ let s=D.scenes.find(x=>x.pid==p.id&&(x.eid||null)==eid&&x.num==i.sc);
 if(!s){s=mk({pid:p.id,eid,num:i.sc,title:'',done:false});D.scenes.push(s);D.shots.push(newShot(s,1))}
 await save();go({v:'sc',pid:p.id,eid,sid:s.id})}
 async function addCall(){const p=get('p',R.pid),ser=p.type=='s';
-if(R.v=='days'){const t=new Date(),iso=new Date(t.getTime()-t.getTimezoneOffset()*60000).toISOString().slice(0,10);const o=await ask('روز جدید آفیش',[{k:'d',l:'تاریخ',t:'date',v:iso},{k:'n',l:'یادداشت (اختیاری)',v:''}]);if(!o||!o.d)return;const d=mk({pid:p.id,date:o.d,note:o.n,items:[]});D.days.push(d);await save();go({v:'day',pid:p.id,did:d.id});return}
+if(R.v=='days'){const t=new Date(),iso=new Date(t.getTime()-t.getTimezoneOffset()*60000).toISOString().slice(0,10);const jj=toJ(iso);const o=await ask('روز جدید آفیش (تاریخ شمسی)',jfields(jj[0],jj[1],jj[2]).concat([{k:'n',l:'یادداشت (اختیاری)',v:''}]));if(!o)return;const g=toG(Number(o.y),Number(o.m),Number(o.dd));if(!g)return toast('تاریخ معتبر نیست');const d=mk({pid:p.id,date:g,note:o.n,items:[]});D.days.push(d);await save();go({v:'day',pid:p.id,did:d.id});return}
 const f=[];if(ser)f.push({k:'e',l:'شماره قسمت',t:'number',v:''});f.push({k:'s',l:'شماره سکانس',t:'number',v:''},{k:'n',l:'یادداشت (اختیاری)',v:''});
 const o=await ask('سکانس جدید در آفیش',f);if(!o)return;const sc=Number(o.s),ep=ser?Number(o.e):null;
 if(!o.s||isNaN(sc)||(ser&&(!o.e||isNaN(ep))))return toast('شماره‌ها را وارد کن');
 gd(R.did).items.push({id:uid(),ep,sc,n:o.n});await save();render()}
+const jf=new Intl.DateTimeFormat('en-US-u-ca-persian-nu-latn',{year:'numeric',month:'numeric',day:'numeric',timeZone:'UTC'});
+function toJ(iso){const p=jf.formatToParts(new Date(iso+'T00:00:00Z')),g=t=>+p.find(x=>x.type==t).value;return[g('year'),g('month'),g('day')]}
+function toG(y,m,d){if(!(y>1300&&m>=1&&m<=12&&d>=1&&d<=31))return null;const b=Date.UTC(y+621,2,1);for(let i=0;i<400;i++){const iso=new Date(b+i*864e5).toISOString().slice(0,10),j=toJ(iso);if(j[0]==y&&j[1]==m&&j[2]==d)return iso}return null}
+const jfields=(y,m,d)=>[{k:'y',l:'سال',t:'number',v:y},{k:'m',l:'ماه (۱ تا ۱۲)',t:'number',v:m},{k:'dd',l:'روز',t:'number',v:d}];
+const localISO=()=>{const t=new Date();return new Date(t.getTime()-t.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
+const pdate=()=>{const j=toJ(localISO());return j[0]+'-'+String(j[1]).padStart(2,'0')+'-'+String(j[2]).padStart(2,'0')};
+const warn=()=>D.projects.length&&(!D.lastTs||Date.now()-D.lastTs>864e5)?`<div class="it" style="border-inline-start:6px solid #f5c518" data-a="bk"><div><b>⚠ بکاپ بگیر</b><small>${D.lastTs?'بیش از یک روز از آخرین بکاپ گذشته':'هنوز بکاپ نگرفته‌ای'}؛ برای رفتن به صفحه‌ی بکاپ لمس کن</small></div></div>`:'';
+async function storageInfo(){const el=$('#stg');if(!el||!navigator.storage)return;try{const p=await navigator.storage.persisted(),e=await navigator.storage.estimate();el.textContent='ذخیره‌سازی پایدار: '+(p?'فعال':'غیرفعال (با کمبود حافظه ممکن است پاک شود)')+' · مصرف اپ: '+Math.round(e.usage/1048576)+' مگابایت'}catch(_){}}
 const crumbs=()=>{const a=[];if(R.eid)a.push(nm('e',get('e',R.eid)));if(R.sid)a.push(nm('s',get('s',R.sid)));return a.join(' › ')};
 function render(){const v=R.v;let h='';
-if(v=='home'){h=hd('MRB',`<button class="ic" data-a="bk">⚙ بکاپ</button>`)+`<main>${D.projects.map(p=>row('p',p,(p.type=='s'?'سریال':'فیلم / پروژه مستقل')+' · '+D.scenes.filter(s=>s.pid==p.id).length+' سکانس')).join('')||'<div class="empty">هنوز پروژه‌ای نساخته‌ای</div>'}</main><button class="pr fab" data-a="add">+ پروژه جدید</button>`}
+if(v=='home'){h=hd('MRB',`<button class="ic" data-a="bk">⚙ بکاپ</button>`)+`<main>${warn()}${D.projects.map(p=>row('p',p,(p.type=='s'?'سریال':'فیلم / پروژه مستقل')+' · '+D.scenes.filter(s=>s.pid==p.id).length+' سکانس')).join('')||'<div class="empty">هنوز پروژه‌ای نساخته‌ای</div>'}</main><button class="pr fab" data-a="add">+ پروژه جدید</button>`}
 else if(v=='proj'){const p=get('p',R.pid),ser=p.type=='s';const l=ser?sorted(D.episodes.filter(e=>e.pid==p.id),'episodes'):sorted(D.scenes.filter(s=>s.pid==p.id),'scenes');
 h=hd(p.name,`<button class="ic" data-a="dys">📅 آفیش</button><button class="ic" data-a="st">📊 آمار</button><button class="ic" data-a="fd">🔍</button>`)+`<main>${sb(ser?'episodes':'scenes')}${l.map(x=>ser?row('e',x,(q=>q.done.length+' سکانس گرفته‌شده · '+(q.rem==null?'مانده: تعداد کل وارد نشده':q.rem+' سکانس مانده'))(stat('e',x))):row('s',x,D.shots.filter(s=>s.sid==x.id).length+' پلان')).join('')||'<div class="empty">خالی است</div>'}</main><button class="pr fab" data-a="add">+ ${ser?'قسمت':'سکانس'} جدید</button>`}
 else if(v=='ep'){const l=sorted(D.scenes.filter(s=>s.eid==R.eid),'scenes');h=hd(nm('e',get('e',R.eid)),`<button class="ic" data-a="fd">🔍</button>`)+`<main>${sb('scenes')}${l.map(x=>row('s',x,D.shots.filter(s=>s.sid==x.id).length+' پلان')).join('')||'<div class="empty">خالی است</div>'}</main><button class="pr fab" data-a="add">+ سکانس جدید</button>`}
-else if(v=='sc'){const l=sorted(D.shots.filter(s=>s.sid==R.sid),'shots');h=hd(nm('s',get('s',R.sid)))+`<main><div class="mu">${esc(crumbs())}</div>${doneBox()}${sb('shots')}${l.map(x=>row('h',x,sum(x))).join('')||'<div class="empty">پلانی نیست</div>'}</main><button class="pr fab" data-a="add">+ پلان جدید</button>`}
+else if(v=='sc'){const l=sorted(D.shots.filter(s=>s.sid==R.sid),'shots');h=hd(nm('s',get('s',R.sid)),`<button class="ic" data-a="pdf">📄 PDF</button>`)+`<main><div class="mu">${esc(crumbs())}</div>${doneBox()}${sb('shots')}${l.map(x=>row('h',x,sum(x))).join('')||'<div class="empty">پلانی نیست</div>'}</main><button class="pr fab" data-a="add">+ پلان جدید</button>`}
 else if(v=='shot'){const s=get('h',R.hid);const op=(a,c)=>a.map(o=>`<option value="${o}"${o==c?' selected':''}>${o||'—'}</option>`).join('');
 h=hd('پلان '+s.num,'')+`<main><div class="mu">${esc(crumbs())}</div>
 <div class="bar"><label>شماره پلان<input data-f="num" type="number" inputmode="numeric" value="${s.num}"></label><label>عنوان<input data-f="title" value="${esc(s.title)}"></label></div>
 <h4>مشخصات دوربین</h4><label>اندازه نما<select data-f="size">${op(SZ,s.size)}</select></label><div class="bar"><label>Kelvin<input data-f="kelvin" inputmode="numeric" value="${esc(s.kelvin)}"></label><label>Lens (mm)<input data-f="lens" inputmode="numeric" value="${esc(s.lens)}"></label><label>ISO<input data-f="iso" inputmode="numeric" value="${esc(s.iso)}"></label></div>
-<h4>شرایط فیلمبرداری</h4><div class="bar"><label>آب‌وهوا<select data-f="weather">${op(['','آفتابی','ابری'],s.weather)}</select></label><label>مکان<select data-f="loc">${op(['','داخلی','خارجی'],s.loc)}</select></label></div>
+<h4>شرایط فیلمبرداری</h4><div class="bar"><label>آب‌وهوا<select data-f="weather">${op(['','آفتابی','ابری','ابری و آفتابی','سایه و آفتاب مشخص','کاملاً سایه'],s.weather)}</select></label><label>مکان<select data-f="loc">${op(['','داخلی','خارجی'],s.loc)}</select></label></div>
 <h4>توضیح پلان</h4><textarea data-f="desc" rows="6" placeholder="کادربندی، موقعیت دوربین، حرکت، جهت و کیفیت نور، فضا، نکات تداوم...">${esc(s.desc)}</textarea>
 <h4>یادداشت‌های تکمیلی</h4><textarea data-f="notes" rows="3">${esc(s.notes)}</textarea>
 <h4>عکس‌ها (${s.photos.length})</h4><div class="g">${s.photos.map(i=>`<div><img data-m="${i}" data-a="ph"><button data-a="px" data-id="${i}">✕</button></div>`).join('')}</div>
@@ -114,7 +125,9 @@ h=hd('پلان '+s.num,'')+`<main><div class="mu">${esc(crumbs())}</div>
 <h4>یادداشت صوتی (${s.voices.length})</h4>${s.voices.map(i=>`<div class="bar"><audio controls preload="none" data-m="${i}"></audio><button class="ic dg" style="flex:0" data-a="vx" data-id="${i}">✕</button></div>`).join('')}
 <div class="bar"><button class="pr" data-a="rec">${mr?'⏹ توقف ضبط':'⏺ ضبط صدا'}</button></div>
 <label>یا با ضبط‌کن گوشی / انتخاب فایل صوتی<input type="file" id="vf" accept="audio/*" capture></label></main>`}
-else if(v=='fd'){h=hd('جستجو در '+get('p',R.pid).name)+`<main><label>متن (توضیح، یادداشت، عنوان)<input data-q="q"></label><div class="bar"><label>Lens<input data-q="lens" inputmode="numeric"></label><label>Kelvin<input data-q="kelvin" inputmode="numeric"></label><label>ISO<input data-q="iso" inputmode="numeric"></label></div><label>اندازه نما<select data-q="size"><option value="">همه</option>${SZ.slice(1).map(o=>`<option>${o}</option>`).join('')}</select></label><div class="bar"><label>آب‌وهوا<select data-q="weather"><option value="">همه</option><option>آفتابی</option><option>ابری</option></select></label><label>مکان<select data-q="loc"><option value="">همه</option><option>داخلی</option><option>خارجی</option></select></label></div><div id="res"></div></main>`}
+else if(v=='fd'){h=hd('جستجو در '+get('p',R.pid).name)+`<main><label>متن (توضیح، یادداشت، عنوان)<input data-q="q"></label><div class="bar"><label>Lens<input data-q="lens" inputmode="numeric"></label><label>Kelvin<input data-q="kelvin" inputmode="numeric"></label><label>ISO<input data-q="iso" inputmode="numeric"></label></div><label>اندازه نما<select data-q="size"><option value="">همه</option>${SZ.slice(1).map(o=>`<option>${o}</option>`).join('')}</select></label><div class="bar"><label>آب‌وهوا<select data-q="weather"><option value="">همه</option><option>آفتابی</option><option>ابری</option><option>ابری و آفتابی</option><option>سایه و آفتاب مشخص</option><option>کاملاً سایه</option></select></label><label>مکان<select data-q="loc"><option value="">همه</option><option>داخلی</option><option>خارجی</option></select></label></div><div id="res"></div></main>`}
+else if(v=='pdf'){const q=get('s',R.sid),e=q.eid?get('e',q.eid):null,pr=get('p',q.pid);const pl=D.shots.filter(x=>x.sid==q.id).sort((a,b)=>a.num-b.num);const br=t=>esc(t).replace(/\n/g,'<br>');
+h=hd('شمای کلی سکانس',`<button class="ic" data-a="prt">🖨 ذخیره PDF</button>`)+`<main><h2>${esc((e?'قسمت '+e.num+(e.title?' — '+e.title:'')+' | ':'')+'سکانس '+q.num+(q.title?' — '+q.title:''))}</h2><div class="mu">پروژه: ${esc(pr.name)} · ${q.done?'بسته شده':'بسته نشده'} · ${new Date().toLocaleDateString('fa-IR')}</div>${q.desc?`<p>${br(q.desc)}</p>`:''}<p class="noprint mu">برای ساخت PDF دکمه‌ی «ذخیره PDF» را بزن و در پنجره‌ی چاپ، «Save as PDF» را انتخاب کن.</p>${pl.map(s=>{const f=[['اندازه نما',s.size],['Lens',s.lens&&s.lens+' mm'],['Kelvin',s.kelvin],['ISO',s.iso],['آب‌وهوا',s.weather],['مکان',s.loc]].filter(x=>x[1]).map(x=>x[0]+': '+x[1]).join(' · ');return `<section class="it" style="display:block"><b>پلان ${s.num}${s.title?' — '+esc(s.title):''}</b>${f?`<div>${esc(f)}</div>`:''}${s.desc?`<p>${br(s.desc)}</p>`:''}${s.notes?`<p class="mu">${br(s.notes)}</p>`:''}${s.photos.length?`<div class="g2">${s.photos.map(i=>`<img data-m="${i}">`).join('')}</div>`:''}<div class="mu">${(s.videos||[]).length?'🎬 '+s.videos.length+' ویدیو ':''}${s.voices.length?'🎙 '+s.voices.length+' یادداشت صوتی':''}</div></section>`}).join('')||'<div class="empty">پلانی نیست</div>'}</main>`}
 else if(v=='days'){const l=D.days.filter(d=>d.pid==R.pid).sort((a,b)=>b.date.localeCompare(a.date));
 h=hd('آفیش روزانه')+`<main>${l.map(d=>`<div class="it" data-a="dd" data-id="${d.id}"><div><b>${esc(fd(d.date))}</b><small>${d.items.length} سکانس${d.note?' · '+esc(d.note):''}</small></div><span><button class="ic" data-a="de" data-id="${d.id}">✎</button><button class="ic dg" data-a="dx" data-id="${d.id}">✕</button></span></div>`).join('')||'<div class="empty">هنوز آفیشی نساخته‌ای</div>'}</main><button class="pr fab" data-a="add">+ روز جدید</button>`}
 else if(v=='day'){const d=gd(R.did),ser=get('p',R.pid).type=='s';
@@ -125,8 +138,8 @@ const cards=groups().map(([k,x])=>{const q=stat(k,x);return `<div class="it" sty
 const un=D.scenes.filter(q=>q.pid==R.pid&&!q.done).sort((a,b)=>{const ea=a.eid&&get('e',a.eid)?get('e',a.eid).num:0,eb=b.eid&&get('e',b.eid)?get('e',b.eid).num:0;return ea-eb||a.num-b.num});
 const unHtml=`<h4>⏳ سکانس‌های بسته‌نشده (${un.length}) — برای رفتن به سکانس لمس کن</h4>`+(un.map(q=>{const e=q.eid?get('e',q.eid):null;return `<div class="it" style="border-inline-start:6px solid #f5c518" data-a="o" data-t="s" data-id="${q.id}"><div><b>${esc((e?'قسمت '+e.num+' — ':'')+'سکانس '+q.num+(q.title?' — '+q.title:''))}</b><small>${D.shots.filter(x=>x.sid==q.id).length} پلان</small></div><span class="tg-y" style="border:1px solid;border-radius:20px;padding:0 10px;font-size:13px">بسته‌نشده ›</span></div>`}).join('')||'<div class="mu">همه‌ی سکانس‌ها بسته شده‌اند</div>');
 h=hd('آمار')+`<main><div class="it"><div><b>جمع کل</b><small id="sm">${sumText()}</small></div></div>${unHtml}${cards||'<div class="empty">خالی است</div>'}</main>`}
-else if(v=='bk'){const n=D.shots.reduce((a,s)=>a+s.photos.length+(s.videos||[]).length+s.voices.length,0);h=hd('بکاپ و بازیابی')+`<main><div class="it"><div>${D.projects.length} پروژه · ${D.shots.length} پلان · ${n} فایل عکس، ویدیو و صدا<small>${D.last?'آخرین بکاپ: '+D.last:'هنوز بکاپ نگرفته‌ای'}</small></div></div><p class="mu">اطلاعات داخل مرورگر گوشی ذخیره می‌شود. اگر اطلاعات مرورگر پاک شود، از بین می‌رود؛ پس مرتب بکاپ بگیر و فایل را جای امن نگه دار.</p><div class="bar"><button class="pr" data-a="mkb">ساخت فایل بکاپ (ZIP)</button></div><div class="bar"><button data-a="rst">بازیابی از فایل بکاپ</button></div></main>`}
-$('#app').innerHTML=h;hydrate();if(v=='fd')results()}
+else if(v=='bk'){const n=D.shots.reduce((a,s)=>a+s.photos.length+(s.videos||[]).length+s.voices.length,0);h=hd('بکاپ و بازیابی')+`<main><div class="it"><div>${D.projects.length} پروژه · ${D.shots.length} پلان · ${n} فایل عکس، ویدیو و صدا<small>${D.last?'آخرین بکاپ: '+D.last:'هنوز بکاپ نگرفته‌ای'}</small></div></div><p class="mu">اطلاعات داخل مرورگر گوشی ذخیره می‌شود. اگر اطلاعات مرورگر پاک شود، از بین می‌رود؛ پس مرتب بکاپ بگیر و فایل را جای امن نگه دار.</p><div class="bar"><button class="pr" data-a="mkb">ساخت فایل بکاپ (ZIP)</button></div><div class="bar"><button class="pr" data-a="shb">ساخت بکاپ و ارسال (تلگرام، Drive و ...)</button></div><p class="mu" id="stg"></p><p class="mu">فایل بکاپ در پوشه‌ی Downloads گوشی ذخیره می‌شود. مرورگر به اپ اجازه نمی‌دهد پوشه‌ی دلخواه را انتخاب کند. برای اینکه هر بار جای مشخصی برود، از دکمه‌ی ارسال استفاده کن.</p><div class="bar"><button data-a="rst">بازیابی از فایل بکاپ</button></div></main>`}
+$('#app').innerHTML=h;hydrate();if(v=='fd')results();if(v=='bk')storageInfo()}
 async function hydrate(){for(const e of Q('[data-m]')){const id=e.dataset.m;if(!urls[id]){const r=await tx('media','readonly',s=>s.get(id));if(!r)continue;urls[id]=URL.createObjectURL(r.blob)}e.src=urls[id]+(e.tagName=='VIDEO'?'#t=0.1':'')}}
 function results(){const f=R.f||{},low=s=>String(s||'').toLowerCase();
 const l=D.shots.filter(h=>h.pid==R.pid&&(!f.lens||low(h.lens).includes(low(f.lens)))&&(!f.kelvin||String(h.kelvin).includes(f.kelvin))&&(!f.iso||String(h.iso).includes(f.iso))&&(!f.size||h.size==f.size)&&(!f.weather||h.weather==f.weather)&&(!f.loc||h.loc==f.loc)&&(!f.q||low(h.desc+' '+h.notes+' '+h.title).includes(low(f.q))));
@@ -136,13 +149,15 @@ async function rec(){if(mr){mr.stop();return}const s=get('h',R.hid);
 try{const st=await navigator.mediaDevices.getUserMedia({audio:true});mr=new MediaRecorder(st);ch=[];mr.ondataavailable=e=>ch.push(e.data);
 mr.onstop=async()=>{st.getTracks().forEach(t=>t.stop());const b=new Blob(ch,{type:mr.mimeType});mr=null;await addMedia(s,'voices',b)};mr.start();render()}
 catch(e){mr=null;toast('میکروفون در دسترس نیست. از «ضبط‌کن گوشی» پایین‌تر استفاده کن')}}
-async function mkBackup(){if(typeof JSZip=='undefined')return toast('کتابخانه بکاپ بارگذاری نشده؛ یک بار با اینترنت اپ را باز کن');
+async function mkBackup(share){if(typeof JSZip=='undefined')return toast('کتابخانه بکاپ بارگذاری نشده؛ یک بار با اینترنت اپ را باز کن');
 toast('در حال ساخت بکاپ...');const z=new JSZip(),types={};let tot=0;
 for(const s of D.shots)for(const i of[...s.photos,...(s.videos||[]),...s.voices]){const r=await tx('media','readonly',m=>m.get(i));if(r){z.file('media/'+i,r.blob);types[i]=r.type;tot+=r.blob.size}}
 if(tot>3e8){const o=await ask('حجم فایل‌ها حدود '+Math.round(tot/1048576)+' مگابایت است. ساخت بکاپ ممکن است طولانی باشد یا گوشی را کند کند. ادامه می‌دهی؟',[],'ادامه');if(!o)return}
-D.last=new Date().toLocaleDateString('fa-IR');z.file('data.json',JSON.stringify({app:'MRB',v:1,D,types}));
+D.last=new Date().toLocaleDateString('fa-IR');z.file('data.json',JSON.stringify({app:'MRB',v:1,persianDate:pdate(),D,types}));
 const buf=await z.generateAsync({type:'blob',compression:'STORE'});
-try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([buf],{type:'application/zip'}));a.download='MRB-backup-'+new Date().toISOString().slice(0,10)+'.zip';document.body.appendChild(a);a.click();a.remove();await save();toast('بکاپ ساخته شد؛ در دانلودها ببین');render()}catch(e){toast('ساخت بکاپ انجام نشد')}}
+try{const name='MRB-backup-'+pdate()+'.zip',blob=new Blob([buf],{type:'application/zip'}),done=async()=>{D.lastTs=Date.now();await save();render()};
+if(share){const f=new File([blob],name,{type:'application/zip'});if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:'بکاپ MRB'});await done();toast('بکاپ ارسال شد');return}catch(e){if(e.name=='AbortError')return}}else toast('ارسال پشتیبانی نمی‌شود؛ فایل دانلود می‌شود')}
+const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();await done();toast('بکاپ ساخته شد؛ در پوشه‌ی دانلودها ببین')}catch(e){toast('ساخت بکاپ انجام نشد')}}
 async function restore(file){try{const z=await JSZip.loadAsync(file),j=JSON.parse(await z.file('data.json').async('string'));if(j.app!='MRB')throw 0;
 const ok=await ask('همه اطلاعات فعلی با این بکاپ جایگزین می‌شود. ادامه می‌دهی؟',[],'بازیابی');if(!ok)return;
 await tx('media','readwrite',m=>m.clear());
@@ -150,11 +165,11 @@ for(const i in j.types){const f=z.file('media/'+i);if(f){const b=await f.async('
 D=Object.assign({days:[]},j.D);urls={};await save();hist=[];R={v:'home'};render();toast('بازیابی کامل شد')}catch(e){toast('این فایل بکاپ معتبر MRB نیست')}}
 async function onClick(e){const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,t=b.dataset.t,id=b.dataset.id;
 if(a=='back')return back();if(a=='st')return go({v:'st',pid:R.pid});
-if(a=='dys')return go({v:'days',pid:R.pid});if(a=='dd')return go({v:'day',pid:R.pid,did:id});
+if(a=='dys')return go({v:'days',pid:R.pid});if(a=='pdf')return go({v:'pdf',pid:R.pid,eid:R.eid,sid:R.sid});if(a=='prt')return window.print();if(a=='dd')return go({v:'day',pid:R.pid,did:id});
 if(a=='add'&&(R.v=='days'||R.v=='day'))return addCall();
 if(a=='ci'){const i=gd(R.did).items.find(x=>x.id==id);return openCall(i)}
 if(a=='dx'){const o=await ask('این روز آفیش حذف شود؟ سکانس‌های اصلی حذف نمی‌شوند.',[],'حذف');if(!o)return;D.days=D.days.filter(d=>d.id!=id);await save();return render()}
-if(a=='de'){const d=gd(id);const o=await ask('ویرایش روز',[{k:'d',l:'تاریخ',t:'date',v:d.date},{k:'n',l:'یادداشت',v:d.note||''}]);if(!o||!o.d)return;d.date=o.d;d.note=o.n;await save();return render()}
+if(a=='de'){const d=gd(id);const jj=toJ(d.date);const o=await ask('ویرایش روز (تاریخ شمسی)',jfields(jj[0],jj[1],jj[2]).concat([{k:'n',l:'یادداشت',v:d.note||''}]));if(!o)return;const g=toG(Number(o.y),Number(o.m),Number(o.dd));if(!g)return toast('تاریخ معتبر نیست');d.date=g;d.note=o.n;await save();return render()}
 if(a=='ix'){const d=gd(R.did);const o=await ask('این سکانس از آفیش حذف شود؟ سکانس اصلی حذف نمی‌شود.',[],'حذف');if(!o)return;d.items=d.items.filter(i=>i.id!=id);await save();return render()}
 if(a=='ie'){const d=gd(R.did),i=d.items.find(x=>x.id==id),ser=get('p',R.pid).type=='s';const f=[];if(ser)f.push({k:'e',l:'شماره قسمت',t:'number',v:i.ep});f.push({k:'s',l:'شماره سکانس',t:'number',v:i.sc},{k:'n',l:'یادداشت',v:i.n||''});const o=await ask('ویرایش',f);if(!o)return;if(ser&&o.e!==''&&!isNaN(Number(o.e)))i.ep=Number(o.e);if(o.s!==''&&!isNaN(Number(o.s)))i.sc=Number(o.s);i.n=o.n;await save();return render()}if(a=='bk')return go({v:'bk'});if(a=='fd')return go({v:'fd',pid:R.pid,f:{}});
 if(a=='o'){const x=get(t,id);if(t=='p')go({v:'proj',pid:id});if(t=='e')go({v:'ep',pid:x.pid,eid:id});if(t=='s')go({v:'sc',pid:x.pid,eid:x.eid,sid:id});if(t=='h')go({v:'shot',pid:x.pid,eid:x.eid,sid:x.sid,hid:id});return}
@@ -173,7 +188,7 @@ if(a=='x'){const x=get(t,id);const o=await ask('«'+nm(t,x)+'» و همه زیر
 if(a=='ph'){const v=document.createElement('div');v.className='vw';v.innerHTML=`<img src="${b.src}">`;v.onclick=()=>v.remove();document.body.appendChild(v);return}
 if(a=='px'||a=='vx'){const s=get('h',R.hid),k=a=='px'?'photos':'voices';const o=await ask('این مورد حذف شود؟',[],'حذف');if(!o)return;s[k]=s[k].filter(i=>i!=id);await delMedia([id]);await save();return render()}
 if(a=='vdx'){const s=get('h',R.hid);const o=await ask('این ویدیو حذف شود؟',[],'حذف');if(!o)return;s.videos=(s.videos||[]).filter(i=>i!=id);await delMedia([id]);await save();return render()}
-if(a=='rec')return rec();if(a=='mkb')return mkBackup();if(a=='rst')return $('#rf').click()}
+if(a=='rec')return rec();if(a=='mkb')return mkBackup();if(a=='shb')return mkBackup(true);if(a=='rst')return $('#rf').click()}
 document.addEventListener('click',onClick);
 document.addEventListener('input',e=>{const t=e.target;
 if(t.hasAttribute('data-sd')){const q=get('s',R.sid);q.desc=t.value;q.upd=Date.now();saveSoon();return}
@@ -186,6 +201,6 @@ else if(t.dataset.f=='size'||t.dataset.f=='weather'||t.dataset.f=='loc'){const s
 else if(t.id=='pf'){const s=get('h',R.hid);toast('در حال ذخیره فایل‌ها...');for(const f of t.files)await addMedia(s,f.type.startsWith('video')?'videos':'photos',f)}
 else if(t.id=='vf'){const s=get('h',R.hid);for(const f of t.files)await addMedia(s,'voices',f)}
 else if(t.id=='rf'&&t.files[0]){await restore(t.files[0]);t.value=''}});
-(async()=>{try{idb=await openDB();const r=await tx('kv','readonly',s=>s.get('d'));if(r)D=Object.assign(D,JSON.parse(r));navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){toast('حافظه مرورگر در دسترس نیست')}render()})();
+(async()=>{try{idb=await openDB();const r=await tx('kv','readonly',s=>s.get('d'));if(r)D=Object.assign(D,JSON.parse(r));navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){blocked=true;toast('اطلاعات خوانده نشد؛ برای محافظت، چیزی ذخیره نمی‌شود. اپ را ببند و دوباره باز کن')}render()})();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script></body></html>
