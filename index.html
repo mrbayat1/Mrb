@@ -128,6 +128,9 @@ try{const bm=await createImageBitmap(o.blob);const sc=Math.min(1,px/Math.max(bm.
 const hasData=s=>COPYF.some(k=>s[k])||s.photos.length>0;
 const nextSd=pid=>Math.max(0,...D.days.filter(d=>d.pid==pid).map(d=>Number(d.sd)||0))+1;
 const pills=d=>(d.date>=localISO()?'<span class="pill nwt">🆕 آفیش جدید</span>':'')+(d.sd?`<span class="pill tg-y">🎬 روز فیلمبرداری ${esc(d.sd)}</span>`:'');
+const planLabel=s=>'پلان '+s.num+[s.title,s.size,s.lens&&s.lens+'mm'].filter(Boolean).map(x=>' · '+x).join('');
+const planOpts=l=>[...l].sort((a,b)=>a.num-b.num).map(s=>[s.id,planLabel(s)]);
+const defPlan=l=>l.length?[...l].sort((a,b)=>b.num-a.num)[0].id:'';
 const crumbs=()=>{const a=[];if(R.eid)a.push(nm('e',get('e',R.eid)));if(R.sid)a.push(nm('s',get('s',R.sid)));return a.join(' › ')};
 function render(){const v=R.v;let h='';
 if(v=='home'){h=hd('MRB',`<button class="ic" data-a="bk">⚙ بکاپ</button>`)+`<main>${warn()}${D.projects.map(p=>row('p',p,(p.type=='s'?'سریال':'فیلم / پروژه مستقل')+' · '+D.scenes.filter(s=>s.pid==p.id).length+' سکانس')).join('')||'<div class="empty">هنوز پروژه‌ای نساخته‌ای</div>'}</main><button class="pr fab" data-a="add">+ پروژه جدید</button>`}
@@ -137,7 +140,7 @@ else if(v=='ep'){const l=sorted(D.scenes.filter(s=>s.eid==R.eid),'scenes');h=hd(
 else if(v=='sc'){const l=sorted(D.shots.filter(s=>s.sid==R.sid),'shots');h=hd(nm('s',get('s',R.sid)),`<button class="ic" data-a="pdf">📄 PDF</button>`)+`<main><div class="mu">${esc(crumbs())}</div><div class="bar"><button class="pr" data-a="cnt">🧭 گزارش تداوم (سکانس‌های قبل و بعد)</button></div>${doneBox()}${sb('shots')}${l.map(x=>row('h',x,sum(x))).join('')||'<div class="empty">پلانی نیست</div>'}</main><button class="pr fab" data-a="add">+ پلان جدید</button>`}
 else if(v=='shot'){const s=get('h',R.hid);const op=(a,c)=>a.map(o=>`<option value="${o}"${o==c?' selected':''}>${o||'—'}</option>`).join('');
 h=hd('پلان '+s.num,'')+`<main><div class="mu">${esc(crumbs())}</div>
-<div class="bar"><label>شماره پلان<input data-f="num" type="number" inputmode="numeric" value="${s.num}"></label><label>عنوان<input data-f="title" value="${esc(s.title)}"></label></div><div class="bar"><button data-a="cpp">📋 کپی مشخصات از پلان قبلی</button></div>
+<div class="bar"><label>شماره پلان<input data-f="num" type="number" inputmode="numeric" value="${s.num}"></label><label>عنوان<input data-f="title" value="${esc(s.title)}"></label></div><div class="bar"><button data-a="cpp">📋 کپی مشخصات از پلان دیگر</button></div>
 <h4>مشخصات دوربین</h4><label>اندازه نما<select data-f="size">${op(SZ,s.size)}</select></label><div class="bar"><label>Kelvin<input data-f="kelvin" inputmode="numeric" value="${esc(s.kelvin)}"></label><label>Lens (mm)<input data-f="lens" inputmode="numeric" value="${esc(s.lens)}"></label><label>ISO<input data-f="iso" inputmode="numeric" value="${esc(s.iso)}"></label></div>
 <h4>شرایط فیلمبرداری</h4><div class="bar"><label>آب‌وهوا<select data-f="weather">${op((l=>!s.weather||l.includes(s.weather)?l:l.concat([s.weather]))(['','آفتابی','ابری','سایه و آفتاب مشخص','کاملاً سایه']),s.weather)}</select></label><label>مکان<select data-f="loc">${op(['','داخلی','خارجی'],s.loc)}</select></label></div>
 <h4>توضیح پلان</h4><textarea data-f="desc" rows="6" placeholder="کادربندی، موقعیت دوربین، حرکت، جهت و کیفیت نور، فضا، نکات تداوم...">${esc(s.desc)}</textarea>
@@ -210,13 +213,13 @@ D=Object.assign({days:[]},j.D);urls={};await save();hist=[];R={v:'home'};render(
 async function onClick(e){const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,t=b.dataset.t,id=b.dataset.id;
 if(a=='back')return back();if(a=='st')return go({v:'st',pid:R.pid});
 if(a=='dys')return go({v:'days',pid:R.pid});if(a=='pdf')return go({v:'pdf',pid:R.pid,eid:R.eid,sid:R.sid});if(a=='prt')return window.print();
-if(a=='cnt'){const o=await ask('گزارش تداوم',[{k:'n',l:'چند سکانس قبل و بعد؟',o:[['1','۱ سکانس'],['2','۲ سکانس'],['3','۳ سکانس'],['5','۵ سکانس']],v:'2'}],'ساخت گزارش');if(!o)return;return go({v:'cont',pid:R.pid,eid:R.eid,sid:R.sid,n:Number(o.n)})}
+if(a=='cnt'){const o=await ask('گزارش تداوم',[{k:'n',l:'چند سکانس قبل و بعد؟',o:[['1','۱ سکانس'],['2','۲ سکانس'],['3','۳ سکانس']],v:'2'}],'ساخت گزارش');if(!o)return;return go({v:'cont',pid:R.pid,eid:R.eid,sid:R.sid,n:Number(o.n)})}
 if(a=='rp')return go({v:'rp',pid:R.pid});
 if(a=='dpr')return go({v:'dayp',pid:R.pid,did:id||R.did});
 if(a=='rpa'||a=='rpe'){const o=await ask(a=='rpa'?'گزارش کل پروژه':'گزارش قسمت',[{k:'p',l:'عکس‌ها هم در گزارش باشد؟',o:[['0','نه، فقط متن'],['1','بله، با عکس (سنگین‌تر)']],v:'0'}],'ساخت گزارش');if(!o)return;return go({v:'ovp',pid:R.pid,eid:a=='rpe'?id:null,ph:o.p=='1'})}
 if(a=='rpo'){const[e1,s1]=b.dataset.k.split('-').map(Number);return openCall({ep:e1||null,sc:s1})}
 if(a=='drp'){const d=gd(R.did),r=d.rep||{};const o=await ask('گزارش روزانه فیلمبرداری',[{k:'s',l:'ساعت شروع',t:'time',v:r.start||''},{k:'e',l:'ساعت پایان',t:'time',v:r.end||''},{k:'p',l:'تعداد پلان‌های گرفته‌شده',t:'number',v:r.plans||''},{k:'n',l:'توضیحات',v:r.notes||''}]);if(!o)return;d.rep={start:o.s,end:o.e,plans:o.p,notes:o.n};await save();return render()}
-if(a=='cpp'){const s=get('h',R.hid),pv=prevPlan(s);if(!pv)return toast('پلان قبلی با شماره‌ی کمتر پیدا نشد');if(COPYF.some(k=>s[k])){const o=await ask('اطلاعات فعلی این پلان با پلان '+pv.num+' جایگزین شود؟',[],'کپی');if(!o)return}COPYF.forEach(k=>s[k]=pv[k]||'');s.upd=Date.now();await save();toast('از پلان '+pv.num+' کپی شد');return render()}if(a=='dd')return go({v:'day',pid:R.pid,did:id});
+if(a=='cpp'){const s=get('h',R.hid),ot=D.shots.filter(x=>x.sid==s.sid&&x.id!=s.id);if(!ot.length)return toast('پلان دیگری در این سکانس نیست');const pv0=prevPlan(s);const o=await ask(COPYF.some(k=>s[k])?'اطلاعات فعلی این پلان جایگزین می‌شود. از کدام پلان کپی شود؟':'از کدام پلان کپی شود؟',[{k:'c',l:'پلان مبدأ',o:planOpts(ot),v:pv0?pv0.id:defPlan(ot)}],'کپی');if(!o)return;const pv=D.shots.find(x=>x.id==o.c);if(!pv)return;COPYF.forEach(k=>s[k]=pv[k]||'');s.upd=Date.now();await save();toast('از پلان '+pv.num+' کپی شد');return render()}if(a=='dd')return go({v:'day',pid:R.pid,did:id});
 if(a=='add'&&(R.v=='days'||R.v=='day'))return addCall();
 if(a=='ci'){const i=gd(R.did).items.find(x=>x.id==id);return openCall(i)}
 if(a=='dx'){const o=await ask('این روز آفیش حذف شود؟ سکانس‌های اصلی حذف نمی‌شوند.',[],'حذف');if(!o)return;D.days=D.days.filter(d=>d.id!=id);await save();return render()}
@@ -229,8 +232,8 @@ if(a=='add'){const v=R.v;
 if(v=='home'){const o=await ask('پروژه جدید',[{k:'n',l:'نام پروژه'},{k:'t',l:'نوع',o:[['f','فیلم / مستند / کوتاه / تبلیغاتی'],['s','سریال (دارای قسمت)']]}]);if(o&&o.n.trim())D.projects.push(mk({name:o.n.trim(),type:o.t}))}
 else{const sc=v=='sc';const p=get('p',R.pid),ser=v=='proj'&&p.type=='s';
 const l=ser?D.episodes.filter(x=>x.pid==R.pid):sc?D.shots.filter(x=>x.sid==R.sid):D.scenes.filter(x=>(R.eid?x.eid==R.eid:x.pid==R.pid&&!x.eid));
-const o=await ask(ser?'قسمت جدید':sc?'پلان جدید':'سکانس جدید',[{k:'n',l:'شماره',t:'number',v:nextNum(l)},{k:'t',l:'نام (اختیاری)',v:''}].concat(sc?[{k:'c',l:'کپی مشخصات از پلان قبلی',o:[['1','بله'],['0','خیر']],v:'1'}]:[]));if(!o)return;const n=Number(o.n);if(!n&&n!==0)return toast('شماره معتبر نیست');
-if(ser)D.episodes.push(mk({pid:R.pid,num:n,title:o.t}));else if(sc){const h=newShot(get('s',R.sid),n);h.title=o.t;D.shots.push(h);if(o.c=='1'){const pv=prevPlan(h);if(pv)COPYF.forEach(k=>h[k]=pv[k]||'')}}
+const o=await ask(ser?'قسمت جدید':sc?'پلان جدید':'سکانس جدید',[{k:'n',l:'شماره',t:'number',v:nextNum(l)},{k:'t',l:'نام (اختیاری)',v:''}].concat(sc&&l.length?[{k:'c',l:'کپی مشخصات از کدام پلان؟',o:[['','کپی نکن']].concat(planOpts(l)),v:defPlan(l)}]:[]));if(!o)return;const n=Number(o.n);if(!n&&n!==0)return toast('شماره معتبر نیست');
+if(ser)D.episodes.push(mk({pid:R.pid,num:n,title:o.t}));else if(sc){const h=newShot(get('s',R.sid),n);h.title=o.t;D.shots.push(h);if(o.c){const pv=D.shots.find(x=>x.id==o.c);if(pv)COPYF.forEach(k=>h[k]=pv[k]||'')}}
 else{const s=mk({pid:R.pid,eid:R.eid||null,num:n,title:o.t,done:false});D.scenes.push(s);D.shots.push(newShot(s,1))}}
 await save();return render()}
 if(a=='e'){const x=get(t,id);const o=t=='p'?await ask('ویرایش پروژه',[{k:'t',l:'نام',v:x.name}]):await ask('ویرایش',[{k:'n',l:'شماره',t:'number',v:x.num},{k:'t',l:'نام (اختیاری)',v:x.title}]);if(!o)return;
